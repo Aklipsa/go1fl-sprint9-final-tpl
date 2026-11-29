@@ -49,6 +49,8 @@ func TestMaximum(t *testing.T) {
 		{name: "максимум в середине", slice: []int{3, 9, 5}, want: 9},
 		{name: "дубликаты максимума", slice: []int{7, 7, 7}, want: 7},
 		{name: "большие значения", slice: []int{1, 2_000_000_000, 3}, want: 2_000_000_000},
+		{name: "все отрицательные", slice: []int{-9, -3, -5}, want: -3},
+		{name: "один отрицательный элемент", slice: []int{-7}, want: -7},
 	}
 
 	for _, tt := range tests {
@@ -73,6 +75,7 @@ func TestMaxChunks(t *testing.T) {
 		{name: "длина меньше CHUNKS", slice: []int{3, 8, 1}, want: 8},
 		{name: "длина равна CHUNKS", slice: []int{1, 5, 9, 2, 8, 3, 7, 4}, want: 9},
 		{name: "длина не делится на CHUNKS", slice: []int{10, 2, 30, 4, 50, 6, 70, 8, 99, 11}, want: 99},
+		{name: "все отрицательные", slice: []int{-10, -2, -30, -4, -50, -6, -70, -8, -99, -11}, want: -2},
 	}
 
 	for _, tt := range tests {

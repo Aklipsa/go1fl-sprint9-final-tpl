@@ -79,11 +79,15 @@ func maxChunks(slice []int) int {
 	return maximum(partMax)
 }
 
-// measureDuration засекает длительность вызова fn и возвращает её в микросекундах.
-func measureDuration(fn func()) int64 {
+// measureDuration засекает суммарную длительность runs вызовов fn
+// и возвращает среднюю длительность одного вызова в микросекундах.
+// Многократный прогон компенсирует грубую гранулярность таймера в Windows.
+func measureDuration(fn func(), runs int) int64 {
 	start := time.Now()
-	fn()
-	return time.Since(start).Microseconds()
+	for i := 0; i < runs; i++ {
+		fn()
+	}
+	return time.Since(start).Microseconds() / int64(runs)
 }
 
 func main() {
@@ -92,14 +96,15 @@ func main() {
 	data := generateRandomElements(SIZE)
 
 	var maxSingle, maxMulti int
+	const runs = 10
 
 	singleDuration := measureDuration(func() {
 		maxSingle = maximum(data)
-	})
+	}, runs)
 	multiDuration := measureDuration(func() {
 		maxMulti = maxChunks(data)
-	})
+	}, runs)
 
 	fmt.Printf("Однопоточный поиск: максимум %d, время %d мкс\n", maxSingle, singleDuration)
-	fmt.Printf("Многопоточный поиск: максимум %d, время %d мкс\n", maxMulti, multiDuration)
+	fmt.Printf("Многопоточный поиск (%d потоков): максимум %d, время %d мкс\n", CHUNKS, maxMulti, multiDuration)
 }
