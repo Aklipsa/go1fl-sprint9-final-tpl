@@ -7,8 +7,11 @@ import (
 	"time"
 )
 
-const SIZE = 10_000_000 // размер слайса с данными
-const CHUNKS = 8        // количество частей для параллельного поиска
+const (
+	SIZE           = 10_000_000 // размер слайса с данными
+	CHUNKS         = 8          // количество частей для параллельного поиска
+	maxRandomValue = 1_000_000  // верхняя граница случайных чисел (не включительно)
+)
 
 // generateRandomElements генерирует слайс из size случайных положительных чисел.
 func generateRandomElements(size int) []int {
@@ -18,7 +21,7 @@ func generateRandomElements(size int) []int {
 
 	slice := make([]int, size)
 	for i := range slice {
-		slice[i] = rand.Intn(1_000_000) + 1
+		slice[i] = rand.Intn(maxRandomValue) + 1
 	}
 
 	return slice
@@ -40,6 +43,18 @@ func maximum(slice []int) int {
 	return maxValue
 }
 
+// chunkBounds вычисляет границы куска с номером chunkIndex при делении
+// слайса длиной totalLength на CHUNKS частей. Последний кусок забирает остаток.
+func chunkBounds(totalLength, chunkIndex int) (startIndex, endIndex int) {
+	chunkSize := totalLength / CHUNKS
+	startIndex = chunkIndex * chunkSize
+	endIndex = startIndex + chunkSize
+	if chunkIndex == CHUNKS-1 {
+		endIndex = totalLength
+	}
+	return startIndex, endIndex
+}
+
 // maxChunks находит максимальное значение слайса, разделив его на CHUNKS частей
 // и обрабатывая каждую часть в отдельной горутине.
 func maxChunks(slice []int) int {
@@ -47,16 +62,11 @@ func maxChunks(slice []int) int {
 		return 0
 	}
 
-	chunkSize := len(slice) / CHUNKS
 	partMax := make([]int, CHUNKS)
 
 	var wg sync.WaitGroup
 	for i := 0; i < CHUNKS; i++ {
-		startIndex := i * chunkSize
-		endIndex := startIndex + chunkSize
-		if i == CHUNKS-1 {
-			endIndex = len(slice) // последний кусок забирает остаток
-		}
+		startIndex, endIndex := chunkBounds(len(slice), i)
 
 		wg.Add(1)
 		go func(part []int, index int) {
@@ -69,21 +79,27 @@ func maxChunks(slice []int) int {
 	return maximum(partMax)
 }
 
+// measureDuration засекает длительность вызова fn и возвращает её в микросекундах.
+func measureDuration(fn func()) int64 {
+	start := time.Now()
+	fn()
+	return time.Since(start).Microseconds()
+}
+
 func main() {
 	fmt.Printf("Генерация %d целых чисел\n", SIZE)
 
 	data := generateRandomElements(SIZE)
 
-	start := time.Now()
-	maxSingle := maximum(data)
-	singleDuration := time.Since(start)
+	var maxSingle, maxMulti int
 
-	start = time.Now()
-	maxMulti := maxChunks(data)
-	multiDuration := time.Since(start)
+	singleDuration := measureDuration(func() {
+		maxSingle = maximum(data)
+	})
+	multiDuration := measureDuration(func() {
+		maxMulti = maxChunks(data)
+	})
 
-	fmt.Printf("Однопоточный поиск: максимум %d, время %d мкс\n",
-		maxSingle, singleDuration.Microseconds())
-	fmt.Printf("Многопоточный поиск: максимум %d, время %d мкс\n",
-		maxMulti, multiDuration.Microseconds())
+	fmt.Printf("Однопоточный поиск: максимум %d, время %d мкс\n", maxSingle, singleDuration)
+	fmt.Printf("Многопоточный поиск: максимум %d, время %d мкс\n", maxMulti, multiDuration)
 }
